@@ -15,6 +15,12 @@ Work in progress.
 - Why Open-Meteo and not PVGIS: same provider as the archived weather forecast, and it covers 2025. PVGIS (satellite, likely more accurate) ends in 2023.
 - POA is computed by Open-Meteo from its own model, not measured. Monthly POA/GHI ratio: 1.78 in December, 0.75 in June, so the panel choice matters most in winter.
 
+`fetch_nwp.py` downloads the archived day-ahead weather forecast for 2025 into `data/nwp_hourly.csv` (same columns, same tilt and time convention).
+
+- Source: Open-Meteo Previous Runs API, model ICON-EU (DWD, ~7 km, hourly, run every 3 h), pinned. It covers all of 2025 at this site.
+- Values are `_previous_day1`: predicted 24 h before the hour they are for. The node decides at midnight UTC, so it only sees forecasts made the day before. No hindsight.
+- Self-check: 8760 rows, same timestamps as the truth file, and the correlation with ERA5 peaks at zero shift (0.973, vs 0.92 one hour either side), so the hours line up.
+
 ## Data sources and licences
 
 Data in `data/` is downloaded once by the fetch scripts and committed, so the app runs without network.

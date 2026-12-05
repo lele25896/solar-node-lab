@@ -1,3 +1,4 @@
 __pycache__/
 .ipynb_checkpoints/
 # data/ is committed on purpose: a fresh clone runs offline
+.vibe-wise/
