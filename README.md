@@ -4,9 +4,19 @@ How much is a sun forecast worth to a solar-powered sensor node? An illustrative
 
 Work in progress.
 
+## Data
+
+`fetch_data.py` downloads hourly irradiance for Siracusa (37.08 N, 15.29 E), 2015-2025, from the Open-Meteo archive (ERA5 reanalysis, model pinned) into `data/irradiance_hourly.csv`. It runs once and needs network; nothing else does.
+
+- Columns: `time_utc`, `ghi` (horizontal), `poa` (panel plane: tilt 52°, facing south), W/m².
+- All times UTC. Each value is the mean of the hour ending at `time_utc`.
+- Train years 2015-2024, test year 2025.
+- Gaps up to 2 h are interpolated; longer gaps stop the script. ERA5 had none.
+- Why Open-Meteo and not PVGIS: same provider as the archived weather forecast, and it covers 2025. PVGIS (satellite, likely more accurate) ends in 2023.
+- POA is computed by Open-Meteo from its own model, not measured. Monthly POA/GHI ratio: 1.78 in December, 0.75 in June, so the panel choice matters most in winter.
+
 ## Data sources and licences
 
 Data in `data/` is downloaded once by the fetch scripts and committed, so the app runs without network.
 
 - Weather data by [Open-Meteo.com](https://open-meteo.com/), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
-- Solar radiation data from [PVGIS](https://joint-research-centre.ec.europa.eu/photovoltaic-geographical-information-system-pvgis_en), © European Union, reused under the [European Commission reuse notice](https://data.jrc.ec.europa.eu/licence/com_reuse) (Decision 2011/833/EU).
