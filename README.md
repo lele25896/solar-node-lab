@@ -39,6 +39,27 @@ Work in progress.
 
 Mean daily POA in 2025 is about 5,030 Wh/m², so the daily error is about 17% for persistence, 15% for XGBoost and 10% for NWP. A model that only sees past sun beats persistence a little; a weather forecast beats it clearly.
 
+## Simulator
+
+`simulate.py` runs an illustrative node hour by hour through 2025: sun → panel → battery → load. Not ArchMesh. Results in `data/sim_2025.csv`.
+
+- Node: ESP32 (3.3 V, 30 mA awake for 3 s per reading, deep sleep ~10 µA; Espressif ESP32 Series Datasheet v5.3) and a Globalstar STX3 satellite transmitter (390 mA transmit, 9-byte messages, each sent 3 times; STX3 sales sheet 8545-0213-01 R-5 and preliminary user manual). 2 bytes per reading, sent in an hourly batch. Burst length (1 s) and awake time are assumed: the datasheets do not give them.
+- Sized by margin, not by parts: a 0.05 W panel and a 0.1 Wh battery. On a median day the panel makes about twice what 5-minute sampling needs, the battery holds about one day, and the worst winter week falls short. Bigger parts never run out, and then no forecast matters. Losses 0.8. Battery starts full.
+- Each midnight the policy picks 5, 15 or 60 minutes for the day: the most readings whose forecast day, simulated hour by hour, never empties the battery and ends above a 0.01 Wh reserve (the night until dawn at the 60-minute rate).
+- Fixed baseline: the fastest interval with zero hours offline in 2015-2024 (15 minutes). No forecast.
+- The oracle uses the real sun. It is the best this one-day-ahead policy can do, not the best possible schedule: in a dark spell a pessimistic forecast can save energy the oracle spent.
+- The NWP line assumes the node can receive a forecast (for example via a gateway). The STX3 only transmits. The gap between XGBoost (runs on the node) and NWP is what such a downlink would be worth.
+
+| 2025, 52° panel | Hours offline | Readings | Days at 5 / 15 / 60 min |
+|---|---|---|---|
+| Fixed (15 min) | 0 | 35,040 | 0 / 365 / 0 |
+| Persistence | 32 | 102,255 | 352 / 10 / 3 |
+| XGBoost | 32 | 102,639 | 354 / 8 / 3 |
+| NWP | 0 | 102,240 | 350 / 15 / 0 |
+| Oracle | 0 | 103,008 | 354 / 11 / 0 |
+
+A forecast nearly triples the readings of the safe fixed setting. Only NWP and the oracle do it without going offline: persistence and XGBoost each miss the same three dark spells (9-10 Feb, 7-8 Mar, 16-17 Dec). With a horizontal panel (GHI) the ranking holds: oracle 0, NWP 6, persistence 41, XGBoost 59 hours offline.
+
 ## Data sources and licences
 
 Data in `data/` is downloaded once by the fetch scripts and committed, so the app runs without network.
