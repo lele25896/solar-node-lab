@@ -32,12 +32,12 @@ RESERVE_WH = 0.01            # midnight to dawn (~7 h) at the 60-min rate
 INTERVALS = (5, 15, 60)      # tried in this order: most readings first
 
 
-def hourly_load(interval: int) -> tuple[float, int, int]:
-    """Wh per hour, readings per hour, on-air bursts per hour (hourly batch)."""
+def hourly_load(interval: int, load_x: float = 1.0) -> tuple[float, int, int]:
+    """Wh per hour, readings per hour, on-air bursts per hour (hourly batch). load_x scales all consumption."""
     readings = 60 // interval
     bursts = ceil(readings * READING_BYTES / MSG_BYTES) * REPEATS
     wh = V * (READ_A * READ_S * readings + TX_A * BURST_S * bursts) / 3600 + V * SLEEP_A
-    return wh, readings, bursts
+    return wh * load_x, readings, bursts
 
 
 def step(b: float, sun: float, load: float, panel_w: float, cap: float):
@@ -50,9 +50,9 @@ def step(b: float, sun: float, load: float, panel_w: float, cap: float):
     return 0.0, b, wasted, True  # cannot cover the hour: readings lost, uses what is left
 
 
-def run_day(b: float, sun_day, interval: int, panel_w: float, cap: float) -> tuple[list[float], bool]:
+def run_day(b: float, sun_day, interval: int, panel_w: float, cap: float, load_x: float = 1.0) -> tuple[list[float], bool]:
     """Battery after each hour, and whether any hour went offline."""
-    load = hourly_load(interval)[0]
+    load = hourly_load(interval, load_x)[0]
     path, any_off = [], False
     for s in sun_day:
         b, _, _, off = step(b, s, load, panel_w, cap)
@@ -61,16 +61,16 @@ def run_day(b: float, sun_day, interval: int, panel_w: float, cap: float) -> tup
     return path, any_off
 
 
-def choose(b: float, forecast_day, panel_w: float, cap: float) -> tuple[int, list[float]]:
+def choose(b: float, forecast_day, panel_w: float, cap: float, load_x: float = 1.0) -> tuple[int, list[float]]:
     """Most readings whose forecast day, simulated hour by hour, never empties and ends at or above the reserve."""
     for iv in INTERVALS:
-        plan, any_off = run_day(b, forecast_day, iv, panel_w, cap)
+        plan, any_off = run_day(b, forecast_day, iv, panel_w, cap, load_x)
         if not any_off and plan[-1] >= RESERVE_WH:  # end-only check let plans go empty before dawn
             return iv, plan
     return INTERVALS[-1], plan
 
 
-def simulate(sun, forecast=None, panel_w=PANEL_W, cap=BATTERY_WH, fixed=None) -> dict:
+def simulate(sun, forecast=None, panel_w=PANEL_W, cap=BATTERY_WH, fixed=None, load_x=1.0) -> dict:
     """Run the node hour by hour. `forecast` drives the daily choice; `fixed` forces one interval."""
     sun = np.asarray(sun, dtype=float)
     days = len(sun) // 24
@@ -83,8 +83,8 @@ def simulate(sun, forecast=None, panel_w=PANEL_W, cap=BATTERY_WH, fixed=None) ->
         if fixed:
             iv, plan = fixed, [np.nan] * 24
         else:
-            iv, plan = choose(b, np.asarray(forecast, dtype=float)[d * 24:(d + 1) * 24], panel_w, cap)
-        load, n_read, n_tx = hourly_load(iv)
+            iv, plan = choose(b, np.asarray(forecast, dtype=float)[d * 24:(d + 1) * 24], panel_w, cap, load_x)
+        load, n_read, n_tx = hourly_load(iv, load_x)
         for s in sun_day:
             m["harvest_wh"] += panel_w * s / 1000 * LOSSES
             b, used, wasted, off = step(b, s, load, panel_w, cap)
@@ -102,10 +102,10 @@ def simulate(sun, forecast=None, panel_w=PANEL_W, cap=BATTERY_WH, fixed=None) ->
     return dict(battery=np.array(battery), planned=np.array(planned), intervals=np.array(intervals), metrics=m)
 
 
-def fixed_interval(train_sun, panel_w=PANEL_W, cap=BATTERY_WH) -> int:
+def fixed_interval(train_sun, panel_w=PANEL_W, cap=BATTERY_WH, load_x=1.0) -> int:
     """No-forecast baseline: fastest interval with zero hours offline in the training years."""
     for iv in INTERVALS:
-        if simulate(train_sun, panel_w=panel_w, cap=cap, fixed=iv)["metrics"]["offline_h"] == 0:
+        if simulate(train_sun, panel_w=panel_w, cap=cap, fixed=iv, load_x=load_x)["metrics"]["offline_h"] == 0:
             return iv
     return INTERVALS[-1]
 
@@ -122,13 +122,13 @@ def self_check(runs: dict, cap: float) -> None:
     print("self-check passed: energy balance, battery in range, oracle plan == reality")
 
 
-def run_all(var: str, truth: pd.DataFrame, fc: pd.DataFrame, panel_w=PANEL_W, cap=BATTERY_WH):
+def run_all(var: str, truth: pd.DataFrame, fc: pd.DataFrame, panel_w=PANEL_W, cap=BATTERY_WH, load_x=1.0):
     train = truth.loc[truth.index.year < 2025, var]
     sun = fc[f"truth_{var}"]
-    iv = fixed_interval(train, panel_w, cap)
-    runs = {f"fixed ({iv} min)": simulate(sun, panel_w=panel_w, cap=cap, fixed=iv)}
+    iv = fixed_interval(train, panel_w, cap, load_x)
+    runs = {f"fixed ({iv} min)": simulate(sun, panel_w=panel_w, cap=cap, fixed=iv, load_x=load_x)}
     for name, col in [("persistence", "persistence"), ("xgboost", "xgb"), ("nwp", "nwp"), ("oracle", "truth")]:
-        runs[name] = simulate(sun, fc[f"{col}_{var}"], panel_w, cap)
+        runs[name] = simulate(sun, fc[f"{col}_{var}"], panel_w, cap, load_x=load_x)
     return runs
 
 

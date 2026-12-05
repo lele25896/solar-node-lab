@@ -60,6 +60,16 @@ Mean daily POA in 2025 is about 5,030 Wh/m², so the daily error is about 17% fo
 
 A forecast nearly triples the readings of the safe fixed setting. Only NWP and the oracle do it without going offline: persistence and XGBoost each miss the same three dark spells (9-10 Feb, 7-8 Mar, 16-17 Dec). With a horizontal panel (GHI) the ranking holds: oracle 0, NWP 6, persistence 41, XGBoost 59 hours offline.
 
+## App
+
+`streamlit run app.py` (Italian labels, works offline: reads only `data/`, usage stats off in `.streamlit/config.toml`).
+
+- Headline: *Con una buona previsione il nodo raccoglie quasi 3× più dati di un intervallo fisso sicuro, senza mai spegnersi.*
+- Three tiles for the whole year: weather-forecast readings vs the fixed baseline, hours offline with the weather forecast, hours offline with persistence.
+- Battery chart (%) for one week: fixed, persistence and weather forecast, with the night reserve and the empty hours marked. Weeks: the sunniest 7 days of 2025, the darkest 7 days starting in Dec-Feb, and 7-13 Feb, picked by hand because persistence runs out on 9-10 Feb.
+- Sliders: panel 0.03-0.1 W, battery 0.1-0.5 Wh, consumption 0.5-2× the datasheet values. Each move re-simulates 2025 (about 0.6 s) and re-picks the fixed baseline from 2015-2024. At 0.1 W and 0.5 Wh the fixed setting already runs at 5 minutes and the forecast is worth nothing (1.00×).
+- Expanders: forecast MAE table, and all five policies for the year.
+
 ## Data sources and licences
 
 Data in `data/` is downloaded once by the fetch scripts and committed, so the app runs without network.
