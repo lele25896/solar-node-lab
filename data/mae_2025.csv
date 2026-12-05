@@ -1,0 +1,4 @@
+,hourly_poa,daily_poa,hourly_ghi,daily_ghi,skill_daily_poa
+persistence,80.617,858.56,56.227,591.205,0.0
+xgb,70.923,753.901,50.901,532.613,0.122
+nwp,56.753,522.975,40.771,376.529,0.391

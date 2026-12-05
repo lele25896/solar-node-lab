@@ -21,6 +21,24 @@ Work in progress.
 - Values are `_previous_day1`: predicted 24 h before the hour they are for. The node decides at midnight UTC, so it only sees forecasts made the day before. No hindsight.
 - Self-check: 8760 rows, same timestamps as the truth file, and the correlation with ERA5 peaks at zero shift (0.973, vs 0.92 one hour either side), so the hours line up.
 
+## Forecasts
+
+`forecast.py` builds, for every hour of 2025, what each method predicted at midnight before that day, and scores it against the ERA5 truth (`data/forecasts_2025.csv`, `data/mae_2025.csv`).
+
+- Persistence: tomorrow = today, hour by hour. The baseline to beat.
+- XGBoost: hour, day-of-year, clear-sky irradiance (pvlib), the same hour 24 h and 48 h earlier, yesterday's total. Trained on 2015-2024, default settings, one model for POA and one for GHI.
+- NWP: the archived ICON-EU forecast above.
+- Oracle: the truth itself, so not in the table. It is the ceiling in the simulator.
+- Leakage test: changing one day's truth must not change any input for that day, only for the next two days.
+
+| 2025 | Hourly MAE POA (W/m², daylight) | Daily MAE POA (Wh/m²) | Hourly MAE GHI | Daily MAE GHI | Skill vs persistence (daily POA) |
+|---|---|---|---|---|---|
+| Persistence | 80.6 | 859 | 56.2 | 591 | 0 |
+| XGBoost | 70.9 | 754 | 50.9 | 533 | 0.12 |
+| NWP | 56.8 | 523 | 40.8 | 377 | 0.39 |
+
+Mean daily POA in 2025 is about 5,030 Wh/m², so the daily error is about 17% for persistence, 15% for XGBoost and 10% for NWP. A model that only sees past sun beats persistence a little; a weather forecast beats it clearly.
+
 ## Data sources and licences
 
 Data in `data/` is downloaded once by the fetch scripts and committed, so the app runs without network.
