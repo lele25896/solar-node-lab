@@ -20,10 +20,10 @@ TRUTH = ROOT / "data" / "irradiance_hourly.csv"
 OUT = ROOT / "data" / "nwp_hourly.csv"
 
 
-def fetch() -> pd.DataFrame:
+def fetch(start: str = f"{YEAR}-01-01", end: str = f"{YEAR}-12-31") -> pd.DataFrame:
     params = {
         "latitude": LAT, "longitude": LON,
-        "start_date": f"{YEAR}-01-01", "end_date": f"{YEAR}-12-31",
+        "start_date": start, "end_date": end,
         "hourly": "shortwave_radiation_previous_day1,global_tilted_irradiance_previous_day1",
         "tilt": TILT, "azimuth": AZIMUTH,
         "models": MODEL,

@@ -81,6 +81,18 @@ A forecast nearly triples the readings of the safe fixed setting. Only NWP and t
 - Alerts fail where storms are dark: a gust episode during a dark spell is held until the battery recovers, and dropped if the gust ends first.
 - Alerts are the events, so there is no detection score. ERA5 is smooth and probably understates local gusts.
 
+## MOS (extension)
+
+`fetch_nwp_train.py` downloads the 2024 archived forecast (Feb-Dec) into `data/nwp_2024_hourly.csv`; `mos.py` trains XGBoost on the NWP error and writes `data/mos_2025.csv`. Not part of the app.
+
+- The 24 h-lead archive starts in late Jan 2024 (checked live: Jan 1-28 had 228 of 672 hours), so training is Feb-Dec 2024 and the test year is 2025. Nothing exists for ICON-EU before 2024 at that lead; the Historical Forecast API goes back to 2022 but holds short-lead forecasts, which have smaller errors than a real day-ahead one.
+- Target: truth minus NWP. Inputs: NWP, clear-sky, hour (no day-of-year: one year would let it memorise dates). Forecast = NWP plus the predicted error, floored at 0, zero at night. Defaults, no tuning.
+- Result: daily POA MAE 497 Wh/m² against 523 for raw NWP (bar set beforehand: under 500). GHI 370 against 377. The gain is not reliable: MOS is better on 193 of 365 days, and a 95% interval on the daily gain (7-day block bootstrap) is -24 to +74 Wh/m², so it includes zero. Five days make up 64% of the gain.
+- In the simulator it is worse. POA, 0.05 W: raw NWP 0 hours offline, MOS 32 (102,240 against 102,639 readings); at 0.04 W 5 against 40; at 0.03 W 14 against 52. The offline hours are the three dark spells (9-10 Feb, 7-8 Mar, 16-17 Dec). On those days MOS forecasts far more sun than arrives, for example 7 Mar: truth 457, NWP 738, MOS 1,823 Wh/m². A mean error hides a few large misses, and those cost offline hours.
+- Why: on average NWP under-forecasts overcast hours by about 100 W/m², and the model learned that lift. Dark spells are the exception, where NWP was already close, and the model has few examples (5 days under 25% of clear sky in 2024).
+- Fixes tried on a holdout (train Feb-Aug 2024, test Sep-Dec 2024; 4 dark days, so noisy): one feature only (NWP over clear-sky) made dark days worse (+1,050 against +25 for NWP); adding the day's NWP total over clear-sky removed the dark-day over-forecast but daily MAE rose to 586 against 563. Not tried: shallower trees, a cap on the correction.
+- Reading: with 11 months at 24 h lead, MOS does not beat raw NWP in a way that holds up. It needs more archive history.
+
 ## Data sources and licences
 
 Data in `data/` is downloaded once by the fetch scripts and committed, so the app runs without network.
