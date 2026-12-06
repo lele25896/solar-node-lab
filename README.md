@@ -70,6 +70,17 @@ A forecast nearly triples the readings of the safe fixed setting. Only NWP and t
 - Sliders: panel 0.03-0.1 W, battery 0.1-0.5 Wh, consumption 0.5-2× the datasheet values. Each move re-simulates 2025 (about 0.6 s) and re-picks the fixed baseline from 2015-2024. At 0.1 W and 0.5 Wh the fixed setting already runs at 5 minutes and the forecast is worth nothing (1.00×).
 - Expanders: forecast MAE table, and all five policies for the year.
 
+## Gust alerts (extension)
+
+`fetch_wind.py` downloads hourly ERA5 gusts at 10 m (km/h) into `data/wind_hourly.csv`; `alerts.py` runs the check. Not part of the app.
+
+- A frost alert was tried first and dropped: ERA5 at Siracusa never goes below 2 °C in 2015-2025 (`fetch_temp.py`, `frost_check.py`, `data/temp_hourly.csv` are left from that attempt).
+- The node sends an early alert when a gust is above 60 km/h (assumed limit for a small panel on a mast, no datasheet source yet), once per episode. An episode ends after 3 hours at or below 60. The hourly batch continues. Gusts threaten the hardware, not the battery; the only link to the energy model is the transmission, 0.00107 Wh (one 9-byte message, 3 bursts).
+- An alert is sent only if, after the hour's load and the alert, the battery is still at or above the 0.01 Wh reserve. Otherwise it waits and is sent late while the gust stays above 60, or is dropped. The daily policy does not plan for alerts: a monthly allowance was tried and removed, because one alert (0.00107 Wh) costs about three days of the smoothed allowance and it changed almost nothing.
+- 121 episodes in 2015-2025 (12 a year on average; 2025 had only 2). With truth as the sun, the 15-minute fixed setting sends all 121. The one-day oracle sends 116 (1 late, 5 dropped) and loses 193 readings out of 1.14 million. It is offline 26 hours against 25 without alerts; those 25 are one dark spell (10-11 Feb 2023), and the extra hour is on 9 Feb 2023, just before it. Checking the reserve before the alert, not after, gave 29 offline hours.
+- Alerts fail where storms are dark: a gust episode during a dark spell is held until the battery recovers, and dropped if the gust ends first.
+- Alerts are the events, so there is no detection score. ERA5 is smooth and probably understates local gusts.
+
 ## Data sources and licences
 
 Data in `data/` is downloaded once by the fetch scripts and committed, so the app runs without network.

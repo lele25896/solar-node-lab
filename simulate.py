@@ -24,6 +24,7 @@ BURST_S = 1                  # seconds per on-air burst: NOT in the datasheets, 
 MSG_BYTES, REPEATS = 9, 3    # STX3: 9-byte on-air messages, each sent 3 times by default
 READING_BYTES = 2
 SLEEP_A = 10e-6 + 7e-6       # ESP32 deep sleep + STX3 sleep
+ALERT_WH = V * TX_A * BURST_S * REPEATS / 3600  # one early alert: one 9-byte message, sent REPEATS times (P6A)
 
 PANEL_W = 0.05               # default; shrunk on purpose: margin ~2x on a median day
 BATTERY_WH = 0.1             # default; ~1 day of 5-min sampling
@@ -70,14 +71,22 @@ def choose(b: float, forecast_day, panel_w: float, cap: float, load_x: float = 1
     return INTERVALS[-1], plan
 
 
-def simulate(sun, forecast=None, panel_w=PANEL_W, cap=BATTERY_WH, fixed=None, load_x=1.0) -> dict:
-    """Run the node hour by hour. `forecast` drives the daily choice; `fixed` forces one interval."""
+def simulate(sun, forecast=None, panel_w=PANEL_W, cap=BATTERY_WH, fixed=None, load_x=1.0, alerts=None) -> dict:
+    """Run the node hour by hour. `forecast` drives the daily choice; `fixed` forces one interval.
+
+    P6A, off by default: `alerts` = dict(start, high), bool per hour (first hour of each gust
+    episode, gust above the limit). An alert is sent if, after the hour's load and the alert, the
+    battery is still at or above the reserve; otherwise it is held, sent later while the gust stays
+    high, and dropped when it does not. The daily policy does not plan for alerts.
+    """
     sun = np.asarray(sun, dtype=float)
     days = len(sun) // 24
     assert len(sun) == days * 24, "whole UTC days only"
     b = cap  # start full
     battery, planned, intervals = [], [], []
-    m = dict(offline_h=0, readings=0, transmissions=0, wasted_wh=0.0, consumed_wh=0.0, harvest_wh=0.0)
+    m = dict(offline_h=0, readings=0, transmissions=0, wasted_wh=0.0, consumed_wh=0.0, harvest_wh=0.0,
+             alerts_episodes=0, alerts_sent=0, alerts_late=0, alerts_dropped=0, alert_delay_h=0)
+    pending = None  # hour index of a held alert
     for d in range(days):
         sun_day = sun[d * 24:(d + 1) * 24]
         if fixed:
@@ -85,9 +94,27 @@ def simulate(sun, forecast=None, panel_w=PANEL_W, cap=BATTERY_WH, fixed=None, lo
         else:
             iv, plan = choose(b, np.asarray(forecast, dtype=float)[d * 24:(d + 1) * 24], panel_w, cap, load_x)
         load, n_read, n_tx = hourly_load(iv, load_x)
-        for s in sun_day:
+        for h, s in enumerate(sun_day):
             m["harvest_wh"] += panel_w * s / 1000 * LOSSES
-            b, used, wasted, off = step(b, s, load, panel_w, cap)
+            extra = 0.0
+            if alerts is not None:
+                i = d * 24 + h
+                if alerts["start"][i]:
+                    m["alerts_episodes"] += 1
+                    pending = i
+                elif pending is not None and not alerts["high"][i]:
+                    m["alerts_dropped"] += 1
+                    pending = None
+                if pending is not None:
+                    charged = min(cap, b + panel_w * s / 1000 * LOSSES)
+                    cost = ALERT_WH * load_x
+                    if charged - load - cost >= RESERVE_WH:  # the alert never eats into the night reserve
+                        extra = cost
+                        m["alerts_sent"] += 1
+                        m["alerts_late"] += i > pending
+                        m["alert_delay_h"] += i - pending
+                        pending = None
+            b, used, wasted, off = step(b, s, load + extra, panel_w, cap)
             m["consumed_wh"] += used
             m["wasted_wh"] += wasted
             if off:
@@ -98,6 +125,7 @@ def simulate(sun, forecast=None, panel_w=PANEL_W, cap=BATTERY_WH, fixed=None, lo
             battery.append(b)
         planned += plan
         intervals.append(iv)
+    m["alerts_dropped"] += pending is not None  # still held when the data ends
     m.update(start_wh=cap, final_wh=b)
     return dict(battery=np.array(battery), planned=np.array(planned), intervals=np.array(intervals), metrics=m)
 
