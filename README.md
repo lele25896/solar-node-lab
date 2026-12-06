@@ -62,11 +62,11 @@ A forecast nearly triples the readings of the safe fixed setting. Only NWP and t
 
 ## App
 
-`streamlit run app.py` (Italian labels, works offline: reads only `data/`, usage stats off in `.streamlit/config.toml`).
+`streamlit run app.py` (English labels, works offline: reads only `data/`, usage stats off in `.streamlit/config.toml`).
 
-- Headline: *Con una buona previsione il nodo raccoglie quasi 3× più dati di un intervallo fisso sicuro, senza mai spegnersi.*
-- Three tiles for the whole year: weather-forecast readings vs the fixed baseline, hours offline with the weather forecast, hours offline with persistence.
-- Battery chart (%) for one week: fixed, persistence and weather forecast, with the night reserve and the empty hours marked. Weeks: the sunniest 7 days of 2025, the darkest 7 days starting in Dec-Feb, and 7-13 Feb, picked by hand because persistence runs out on 9-10 Feb.
+- Headline: *With a good forecast the node collects almost 3× more data than a safe fixed interval, without ever switching off.*
+- Three tiles for the whole year: NWP-forecast readings vs the fixed baseline, hours offline with the NWP forecast, hours offline with persistence.
+- Battery chart (%) for one week: fixed, persistence and NWP forecast, with the night reserve and the empty hours marked. Weeks: the sunniest 7 days of 2025, the darkest 7 days starting in Dec-Feb, and 7-13 Feb, picked by hand because persistence runs out on 9-10 Feb.
 - Sliders: panel 0.03-0.1 W, battery 0.1-0.5 Wh, consumption 0.5-2× the datasheet values. Each move re-simulates 2025 (about 0.6 s) and re-picks the fixed baseline from 2015-2024. At 0.1 W and 0.5 Wh the fixed setting already runs at 5 minutes and the forecast is worth nothing (1.00×).
 - Expanders: forecast MAE table, and all five policies for the year.
 
