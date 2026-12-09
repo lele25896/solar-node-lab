@@ -2,7 +2,7 @@
 
 How much is a sun forecast worth to a solar-powered sensor node? An illustrative node near Siracusa picks its sampling interval each day from five different forecasts; the demo compares hours offline and readings delivered. Offline Streamlit app, public data only.
 
-Work in progress.
+Run: `pip install -r requirements.txt`, then `streamlit run app.py`. The fetch scripts need network once; the app and the simulator read only `data/`, which is committed.
 
 ## Data
 
